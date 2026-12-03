@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-import-check:
+    name: Syntax and import check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Validate JSON
+        run: |
+          set -euo pipefail
+          for f in \
+            mcporter.json \
+            drift-memory-plugin/package.json \
+            drift-memory-plugin/openclaw.plugin.json \
+            openclaw-plugin/package.json \
+            openclaw-plugin/openclaw.plugin.json \
+            openclaw-plugin/tsconfig.json
+          do
+            python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$f"
+            echo "OK $f"
+          done
+
+      - name: Syntax-check JavaScript
+        run: |
+          set -euo pipefail
+          while IFS= read -r f; do
+            node --check "$f"
+            echo "OK $f"
+          done < <(find drift-memory-plugin openclaw-plugin -name '*.js' | sort)
+
+      - name: Import-check JavaScript modules
+        run: |
+          set -euo pipefail
+          node -e "require('./drift-memory-plugin/index.js')"
+          node -e "require('./openclaw-plugin/src/index.js')"
+          echo "OK require()"
+
+      - name: Syntax-check shell script
+        run: bash -n seed-memory.sh
